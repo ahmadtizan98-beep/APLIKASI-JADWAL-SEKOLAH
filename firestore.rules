@@ -1,0 +1,473 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'smpislamterpadualhidayah12@gmail.com';
+    }
+
+    function isMember(data) {
+      return isSignedIn() &&
+             ('memberUids' in data) &&
+             data.memberUids is list &&
+             (request.auth.uid in data.memberUids);
+    }
+
+    function isOwnerData(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isValidMemberList(data) {
+      return data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 50 &&
+             (data.memberUids[0] is string) &&
+             (data.ownerId in data.memberUids);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalStringList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize && (data[field].size() == 0 || data[field][0] is string));
+    }
+
+    function isValidUnit(u) {
+      return u in ['SMP', 'SMA', 'BOTH'];
+    }
+
+    function isValidStrictUnit(u) {
+      return u in ['SMP', 'SMA'];
+    }
+
+    function isValidSemester(s) {
+      return s in ['GANJIL', 'GENAP'];
+    }
+
+    function isValidRole(r) {
+      return r in ['ADMIN_UTAMA', 'KEPSEK_SMP', 'KEPSEK_SMA', 'OPERATOR', 'GURU'];
+    }
+
+    // ---- Validation Blueprints ----
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.systemRole in ['ADMIN_UTAMA', 'KEPSEK_SMP', 'KEPSEK_SMA', 'OPERATOR', 'GURU', 'USER'] &&
+             data.activeWorkspaceId is string && data.activeWorkspaceId.size() >= 1 && data.activeWorkspaceId.size() <= 128 &&
+             isOptionalString(data, 'email', 160) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isOptionalString(data, 'linkedTeacherId', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkspace(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isValidMemberList(data) &&
+             data.schoolSmpName is string && data.schoolSmpName.size() >= 2 && data.schoolSmpName.size() <= 150 &&
+             data.schoolSmaName is string && data.schoolSmaName.size() >= 2 && data.schoolSmaName.size() <= 150 &&
+             data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+             isValidSemester(data.activeSemester) &&
+             data.effectiveDays is list && data.effectiveDays.size() >= 1 && data.effectiveDays.size() <= 7 &&
+             (data.effectiveDays[0] is string) &&
+             data.maxTeacherHoursPerDay is int && data.maxTeacherHoursPerDay >= 1 && data.maxTeacherHoursPerDay <= 14 &&
+             isOptionalString(data, 'foundationName', 160) &&
+             isOptionalString(data, 'schoolAddress', 300) &&
+             isOptionalString(data, 'principalSmpName', 120) &&
+             isOptionalString(data, 'principalSmaName', 120) &&
+             isOptionalString(data, 'curriculumCoordinator', 120) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.memberUid is string && data.memberUid.size() >= 1 && data.memberUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             isValidRole(data.role) &&
+             data.schoolUnit in ['ALL', 'SMP', 'SMA'] &&
+             data.active is bool &&
+             isOptionalString(data, 'email', 160) &&
+             isOptionalString(data, 'linkedTeacherId', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeacher(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 30 &&
+             isValidUnit(data.unit) &&
+             data.maxHoursPerWeek is int && data.maxHoursPerWeek >= 0 && data.maxHoursPerWeek <= 60 &&
+             data.maxHoursPerDay is int && data.maxHoursPerDay >= 1 && data.maxHoursPerDay <= 14 &&
+             data.active is bool &&
+             isOptionalString(data, 'nip', 50) &&
+             isOptionalString(data, 'photoUrl', 500) &&
+             isOptionalStringList(data, 'subjectIds', 30) &&
+             isOptionalStringList(data, 'unavailableSlots', 80) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSchoolClass(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 20 &&
+             isValidStrictUnit(data.unit) &&
+             data.studentCount is int && data.studentCount >= 0 && data.studentCount <= 100 &&
+             isOptionalString(data, 'homeroomTeacherId', 128) &&
+             isOptionalString(data, 'defaultRoomId', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubject(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 30 &&
+             isValidUnit(data.unit) &&
+             data.weeklyHours is int && data.weeklyHours >= 1 && data.weeklyHours <= 20 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.heavy is bool &&
+             data.requiresSpecialRoom is bool &&
+             isOptionalString(data, 'grade', 40) &&
+             isOptionalString(data, 'specialRoomType', 40) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoom(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.capacity is int && data.capacity >= 1 && data.capacity <= 500 &&
+             data.roomType in ['KELAS', 'LAB_IPA', 'LAB_KOMPUTER', 'LAB_BAHASA', 'MASJID', 'LAPANGAN', 'PERPUSTAKAAN', 'AULA', 'LAINNYA'] &&
+             isValidUnit(data.unit) &&
+             data.available is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimeSlot(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.periodNumber is int && data.periodNumber >= 0 && data.periodNumber <= 20 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.dayOfWeek is string && data.dayOfWeek.size() >= 3 && data.dayOfWeek.size() <= 20 &&
+             data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10 &&
+             data.endTime is string && data.endTime.size() >= 4 && data.endTime.size() <= 10 &&
+             data.slotType in ['LESSON', 'BREAK', 'PRAYER', 'CEREMONY', 'OFF'] &&
+             isValidUnit(data.unit) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAllocation(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.teacherId is string && data.teacherId.size() >= 1 && data.teacherId.size() <= 128 &&
+             data.classId is string && data.classId.size() >= 1 && data.classId.size() <= 128 &&
+             data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+             data.weeklyHours is int && data.weeklyHours >= 1 && data.weeklyHours <= 20 &&
+             data.maxPerDay is int && data.maxPerDay >= 1 && data.maxPerDay <= 10 &&
+             isValidStrictUnit(data.unit) &&
+             isOptionalString(data, 'roomId', 128) &&
+             isOptionalStringList(data, 'preferredDays', 7) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScheduleEntry(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+             isValidSemester(data.semester) &&
+             isValidStrictUnit(data.unit) &&
+             data.dayOfWeek is string && data.dayOfWeek.size() >= 3 && data.dayOfWeek.size() <= 20 &&
+             data.periodNumber is int && data.periodNumber >= 0 && data.periodNumber <= 20 &&
+             data.durationPeriods is int && data.durationPeriods >= 1 && data.durationPeriods <= 6 &&
+             data.classId is string && data.classId.size() >= 1 && data.classId.size() <= 128 &&
+             data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+             data.teacherId is string && data.teacherId.size() >= 1 && data.teacherId.size() <= 128 &&
+             data.locked is bool &&
+             data.status in ['ACTIVE', 'DRAFT', 'ARCHIVED'] &&
+             isOptionalString(data, 'roomId', 128) &&
+             isOptionalString(data, 'notes', 300) &&
+             isOptionalString(data, 'versionLabel', 80) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScheduleVersion(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+             data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+             isValidSemester(data.semester) &&
+             isValidUnit(data.unit) &&
+             data.qualityScore is int && data.qualityScore >= 0 && data.qualityScore <= 100 &&
+             data.totalPlaced is int && data.totalPlaced >= 0 && data.totalPlaced <= 5000 &&
+             data.totalUnplaced is int && data.totalUnplaced >= 0 && data.totalUnplaced <= 5000 &&
+             data.conflictCount is int && data.conflictCount >= 0 && data.conflictCount <= 5000 &&
+             isOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.ownerId is string && isValidMemberList(data) &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+             data.actorRole is string && data.actorRole.size() >= 1 && data.actorRole.size() <= 40 &&
+             isOptionalString(data, 'entityId', 128) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // ---- Collection Rules ----
+
+    // 1. User profiles (PII-isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'systemRole', 'activeWorkspaceId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'systemRole', 'activeWorkspaceId', 'linkedTeacherId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       (incoming().systemRole == 'USER' || isBootstrapAdmin());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (incoming().systemRole == existing().systemRole || isBootstrapAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoUrl', 'systemRole', 'activeWorkspaceId', 'linkedTeacherId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. School workspaces
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (isOwnerData(existing()) || isMember(existing()) || isBootstrapAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'memberUids', 'schoolSmpName', 'schoolSmaName', 'academicYear', 'activeSemester', 'effectiveDays', 'maxTeacherHoursPerDay', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'memberUids', 'schoolSmpName', 'schoolSmaName', 'foundationName', 'schoolAddress', 'academicYear', 'activeSemester', 'effectiveDays', 'maxTeacherHoursPerDay', 'principalSmpName', 'principalSmaName', 'curriculumCoordinator', 'createdAt', 'updatedAt']) &&
+                       isValidWorkspace(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(workspaceId) &&
+                       isValidWorkspace(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isOwnerData(existing()) || isBootstrapAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'schoolSmpName', 'schoolSmaName', 'foundationName', 'schoolAddress', 'academicYear', 'activeSemester', 'effectiveDays', 'maxTeacherHoursPerDay', 'principalSmpName', 'principalSmaName', 'curriculumCoordinator', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(workspaceId) && (isOwnerData(existing()) || isBootstrapAdmin());
+
+      // 3. Workspace members (RBAC)
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(memberId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(memberId) &&
+                         isValidWorkspaceMember(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'memberUid', 'displayName', 'role', 'schoolUnit', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'memberUid', 'displayName', 'email', 'role', 'schoolUnit', 'linkedTeacherId', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(memberId) &&
+                         isValidWorkspaceMember(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'displayName', 'email', 'role', 'schoolUnit', 'linkedTeacherId', 'active', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(memberId) && (isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 4. Teachers
+      match /teachers/{teacherId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(teacherId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(teacherId) &&
+                         isValidTeacher(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'name', 'code', 'unit', 'maxHoursPerWeek', 'maxHoursPerDay', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'nip', 'name', 'code', 'photoUrl', 'unit', 'subjectIds', 'maxHoursPerWeek', 'maxHoursPerDay', 'unavailableSlots', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(teacherId) &&
+                         isValidTeacher(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'nip', 'name', 'code', 'photoUrl', 'unit', 'subjectIds', 'maxHoursPerWeek', 'maxHoursPerDay', 'unavailableSlots', 'active', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(teacherId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 5. School classes
+      match /schoolClasses/{classId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(classId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(classId) &&
+                         isValidSchoolClass(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'name', 'grade', 'unit', 'studentCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'name', 'grade', 'unit', 'studentCount', 'homeroomTeacherId', 'defaultRoomId', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(classId) &&
+                         isValidSchoolClass(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'name', 'grade', 'unit', 'studentCount', 'homeroomTeacherId', 'defaultRoomId', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(classId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 6. Subjects
+      match /subjects/{subjectId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(subjectId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(subjectId) &&
+                         isValidSubject(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'name', 'code', 'unit', 'weeklyHours', 'colorHex', 'heavy', 'requiresSpecialRoom', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'name', 'code', 'unit', 'grade', 'weeklyHours', 'colorHex', 'heavy', 'requiresSpecialRoom', 'specialRoomType', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(subjectId) &&
+                         isValidSubject(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'name', 'code', 'unit', 'grade', 'weeklyHours', 'colorHex', 'heavy', 'requiresSpecialRoom', 'specialRoomType', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(subjectId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 7. Rooms
+      match /rooms/{roomId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(roomId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(roomId) &&
+                         isValidRoom(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'name', 'capacity', 'roomType', 'unit', 'available', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'name', 'capacity', 'roomType', 'unit', 'available', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(roomId) &&
+                         isValidRoom(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'name', 'capacity', 'roomType', 'unit', 'available', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(roomId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 8. Time slots (Pengaturan Jam KBM)
+      match /timeSlots/{slotId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(slotId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(slotId) &&
+                         isValidTimeSlot(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'periodNumber', 'label', 'dayOfWeek', 'startTime', 'endTime', 'slotType', 'unit', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'periodNumber', 'label', 'dayOfWeek', 'startTime', 'endTime', 'slotType', 'unit', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(slotId) &&
+                         isValidTimeSlot(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'periodNumber', 'label', 'dayOfWeek', 'startTime', 'endTime', 'slotType', 'unit', 'active', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(slotId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 9. Teaching allocations
+      match /allocations/{allocationId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(allocationId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(allocationId) &&
+                         isValidAllocation(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'teacherId', 'classId', 'subjectId', 'weeklyHours', 'maxPerDay', 'unit', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'teacherId', 'classId', 'subjectId', 'roomId', 'weeklyHours', 'maxPerDay', 'unit', 'preferredDays', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(allocationId) &&
+                         isValidAllocation(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'teacherId', 'classId', 'subjectId', 'roomId', 'weeklyHours', 'maxPerDay', 'unit', 'preferredDays', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(allocationId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 10. Schedule entries
+      match /schedules/{scheduleId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(scheduleId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(scheduleId) &&
+                         isValidScheduleEntry(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'academicYear', 'semester', 'unit', 'dayOfWeek', 'periodNumber', 'durationPeriods', 'classId', 'subjectId', 'teacherId', 'locked', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'academicYear', 'semester', 'unit', 'dayOfWeek', 'periodNumber', 'durationPeriods', 'classId', 'subjectId', 'teacherId', 'roomId', 'locked', 'status', 'notes', 'versionLabel', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(workspaceId) && isValidId(scheduleId) &&
+                         isValidScheduleEntry(incoming()) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'academicYear', 'semester', 'unit', 'dayOfWeek', 'periodNumber', 'durationPeriods', 'classId', 'subjectId', 'teacherId', 'roomId', 'locked', 'status', 'notes', 'versionLabel', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(scheduleId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 11. Schedule versions
+      match /scheduleVersions/{versionId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(versionId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(versionId) &&
+                         isValidScheduleVersion(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'label', 'academicYear', 'semester', 'unit', 'qualityScore', 'totalPlaced', 'totalUnplaced', 'conflictCount', 'createdAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'label', 'academicYear', 'semester', 'unit', 'qualityScore', 'totalPlaced', 'totalUnplaced', 'conflictCount', 'notes', 'createdAt']);
+        allow delete: if isSignedIn() && isValidId(workspaceId) && isValidId(versionId) && (isOwnerData(existing()) || isBootstrapAdmin());
+      }
+
+      // 12. Audit logs (append-only for workspace members)
+      match /auditLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(workspaceId) && isValidId(logId) && (isMember(existing()) || isOwnerData(existing()) || isBootstrapAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(workspaceId) && isValidId(logId) &&
+                         isValidAuditLog(incoming()) &&
+                         (incoming().ownerId == request.auth.uid || isMember(incoming()) || isBootstrapAdmin()) &&
+                         incoming().keys().hasAll(['ownerId', 'memberUids', 'action', 'entityType', 'summary', 'actorName', 'actorRole', 'createdAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'memberUids', 'action', 'entityType', 'entityId', 'summary', 'actorName', 'actorRole', 'createdAt']);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile scoped strictly to authenticated owner",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified account email" },
+        "displayName": { "type": "string", "description": "Full display name" },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL" },
+        "systemRole": { "type": "string", "enum": ["ADMIN_UTAMA", "KEPSEK_SMP", "KEPSEK_SMA", "OPERATOR", "GURU", "USER"] },
+        "activeWorkspaceId": { "type": "string", "description": "Currently active school workspace ID" },
+        "linkedTeacherId": { "type": "string", "description": "Optional linked teacher document ID for Guru view" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Write with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "systemRole", "activeWorkspaceId", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "School scheduling workspace containing SMP IT and SMA Terpadu Al-Hidayah Mancak configuration",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "schoolSmpName": { "type": "string" },
+        "schoolSmaName": { "type": "string" },
+        "foundationName": { "type": "string" },
+        "schoolAddress": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "activeSemester": { "type": "string", "enum": ["GANJIL", "GENAP"] },
+        "effectiveDays": { "type": "array" },
+        "maxTeacherHoursPerDay": { "type": "integer" },
+        "principalSmpName": { "type": "string" },
+        "principalSmaName": { "type": "string" },
+        "curriculumCoordinator": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "schoolSmpName", "schoolSmaName", "academicYear", "activeSemester", "effectiveDays", "maxTeacherHoursPerDay", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "RBAC member assignment inside a workspace",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN_UTAMA", "KEPSEK_SMP", "KEPSEK_SMA", "OPERATOR", "GURU"] },
+        "schoolUnit": { "type": "string", "enum": ["ALL", "SMP", "SMA"] },
+        "linkedTeacherId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "memberUid", "displayName", "role", "schoolUnit", "active", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Master teacher record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "nip": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "unit": { "type": "string", "enum": ["SMP", "SMA", "BOTH"] },
+        "subjectIds": { "type": "array" },
+        "maxHoursPerWeek": { "type": "integer" },
+        "maxHoursPerDay": { "type": "integer" },
+        "unavailableSlots": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "name", "code", "unit", "maxHoursPerWeek", "maxHoursPerDay", "active", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Master class/rombel record (VII-IX SMP, X-XII SMA)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "grade": { "type": "string" },
+        "unit": { "type": "string", "enum": ["SMP", "SMA"] },
+        "studentCount": { "type": "integer" },
+        "homeroomTeacherId": { "type": "string" },
+        "defaultRoomId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "name", "grade", "unit", "studentCount", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Master subject record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "unit": { "type": "string", "enum": ["SMP", "SMA", "BOTH"] },
+        "grade": { "type": "string" },
+        "weeklyHours": { "type": "integer" },
+        "colorHex": { "type": "string" },
+        "heavy": { "type": "boolean" },
+        "requiresSpecialRoom": { "type": "boolean" },
+        "specialRoomType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "name", "code", "unit", "weeklyHours", "colorHex", "heavy", "requiresSpecialRoom", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Master classroom or lab record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "roomType": { "type": "string", "enum": ["KELAS", "LAB_IPA", "LAB_KOMPUTER", "LAB_BAHASA", "MASJID", "LAPANGAN", "PERPUSTAKAAN", "AULA", "LAINNYA"] },
+        "unit": { "type": "string", "enum": ["SMP", "SMA", "BOTH"] },
+        "available": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "name", "capacity", "roomType", "unit", "available", "createdAt", "updatedAt"]
+    },
+    "TimeSlot": {
+      "title": "TimeSlot",
+      "description": "Daily bell schedule / KBM time slot",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "periodNumber": { "type": "integer" },
+        "label": { "type": "string" },
+        "dayOfWeek": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "slotType": { "type": "string", "enum": ["LESSON", "BREAK", "PRAYER", "CEREMONY", "OFF"] },
+        "unit": { "type": "string", "enum": ["SMP", "SMA", "BOTH"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "periodNumber", "label", "dayOfWeek", "startTime", "endTime", "slotType", "unit", "active", "createdAt", "updatedAt"]
+    },
+    "TeachingAllocation": {
+      "title": "TeachingAllocation",
+      "description": "Weekly teaching hours allocation linking teacher, class, subject, and optional room",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "teacherId": { "type": "string" },
+        "classId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "weeklyHours": { "type": "integer" },
+        "maxPerDay": { "type": "integer" },
+        "unit": { "type": "string", "enum": ["SMP", "SMA"] },
+        "preferredDays": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "teacherId", "classId", "subjectId", "weeklyHours", "maxPerDay", "unit", "createdAt", "updatedAt"]
+    },
+    "ScheduleEntry": {
+      "title": "ScheduleEntry",
+      "description": "Placed timetable cell entry",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "academicYear": { "type": "string" },
+        "semester": { "type": "string", "enum": ["GANJIL", "GENAP"] },
+        "unit": { "type": "string", "enum": ["SMP", "SMA"] },
+        "dayOfWeek": { "type": "string" },
+        "periodNumber": { "type": "integer" },
+        "durationPeriods": { "type": "integer" },
+        "classId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "locked": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "DRAFT", "ARCHIVED"] },
+        "notes": { "type": "string" },
+        "versionLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "academicYear", "semester", "unit", "dayOfWeek", "periodNumber", "durationPeriods", "classId", "subjectId", "teacherId", "locked", "status", "createdAt", "updatedAt"]
+    },
+    "ScheduleVersion": {
+      "title": "ScheduleVersion",
+      "description": "Snapshot metadata of generated/saved timetable versions",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "label": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "semester": { "type": "string", "enum": ["GANJIL", "GENAP"] },
+        "unit": { "type": "string", "enum": ["SMP", "SMA", "BOTH"] },
+        "qualityScore": { "type": "integer" },
+        "totalPlaced": { "type": "integer" },
+        "totalUnplaced": { "type": "integer" },
+        "conflictCount": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "label", "academicYear", "semester", "unit", "qualityScore", "totalPlaced", "totalUnplaced", "conflictCount", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative activity audit record",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberUids", "action", "entityType", "summary", "actorName", "actorRole", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile and active workspace reference"
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "School workspace configuration and member list"
+    },
+    "/workspaces/{workspaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Role-based access assignments for workspace members"
+    },
+    "/workspaces/{workspaceId}/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Master teacher directory"
+    },
+    "/workspaces/{workspaceId}/schoolClasses/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Master SMP and SMA class list"
+    },
+    "/workspaces/{workspaceId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Master subjects list"
+    },
+    "/workspaces/{workspaceId}/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Master rooms and laboratories"
+    },
+    "/workspaces/{workspaceId}/timeSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/TimeSlot" },
+      "description": "Configurable KBM time slots, breaks, prayers, and ceremonies"
+    },
+    "/workspaces/{workspaceId}/allocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/TeachingAllocation" },
+      "description": "Weekly teaching hours allocation"
+    },
+    "/workspaces/{workspaceId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduleEntry" },
+      "description": "Weekly schedule entries for SMP and SMA"
+    },
+    "/workspaces/{workspaceId}/scheduleVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/ScheduleVersion" },
+      "description": "Saved schedule version metrics and snapshots"
+    },
+    "/workspaces/{workspaceId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Administrative activity audit logs"
+    }
+  }
+}

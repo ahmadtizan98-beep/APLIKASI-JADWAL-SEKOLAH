@@ -1,0 +1,6 @@
+{
+  "name": "School Schedule Pro",
+  "description": "Sistem manajemen penyusunan jadwal pelajaran SMP IT & SMA Terpadu Al-Hidayah Mancak tahun ajaran 2026/2027 dengan impor Excel, generator otomatis, validasi konflik real-time, dan ekspor PDF/Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
